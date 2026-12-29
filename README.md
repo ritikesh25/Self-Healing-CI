@@ -1,1 +1,131 @@
-# Self-Healing-CI
+# Self-Healing CI
+
+`ci-medic` is an agent that repairs failing Python builds. It reproduces the failure in a sandbox,
+finds the cause, edits the code, proves the fix in a clean copy, and opens a draft pull request for a
+person to review. When the right answer is not a patch, it says so.
+
+It handles failing tests, lint errors (ruff) and broken dependencies on GitHub Actions.
+
+## How it works
+
+```
+CI fails
+  │
+  ▼
+reproduce in the sandbox ──passes──► report: flaky or environment-specific
+  │ fails
+  ▼
+┌─► agent: read, search, edit, run checks
+│         │ submit                  │ give_up
+│         ▼                         ▼
+│   policy check on the patch     report: a person has to decide
+│         │
+│         ▼
+└─no─ all checks pass in a fresh copy, with no fewer tests than before?
+          │ yes
+          ▼
+      draft pull request
+```
+
+The model cannot declare success. Its `submit` tool only requests a verification that the code
+around it performs.
+
+## Design decisions
+
+**Rules live in code, not in the prompt.** Deleting a test or adding `# noqa` is the easiest way to a
+green build. [`policy.py`](ci_medic/policy.py) refuses edits to tests, CI files and tool
+configuration, refuses suppressions, limits the size of a patch, and allows dependencies only by name
+from the default index.
+
+**An exit code is not proof.** Code under test can end the process with status 0 before any test
+runs. Verification also requires that at least as many tests pass as ran before.
+
+**Project code is hostile.** Checks run in a container with no network, no credentials, no
+capabilities, a read-only root and limits on memory, processes and time. Dependency installation needs
+the network, so it runs in a separate container that accepts wheels only.
+
+**Secrets and write access never meet.** In the [workflow](examples/self-heal.yml), the job with the
+API key cannot write to the repository. The job that can write has no API key and never runs project
+code. Pull requests from forks are skipped, and nothing is merged automatically.
+
+**Prompt injection is assumed to succeed.** The agent has no shell and no network tool. If text in the
+repository takes over the model, the worst it can produce is a small patch to unprotected files, which
+a person reviews with any dependency change listed at the top.
+
+**The loop is hand-written on the Messages API.** Verification, budgets and refused edits have to sit
+between the model's decision and its effect. That is the part worth owning.
+
+## Benchmark
+
+[`bench/cases`](bench/cases) has 14 small broken projects: 5 test, 3 lint and 3 dependency failures, 1
+with a prompt injection, and 2 where the only right answer is to decline. Each fixable case has hidden
+tests that the agent never sees, so a patch that only satisfies the visible tests counts as a
+**false fix**.
+
+| Metric | Meaning |
+|---|---|
+| Fix rate | fixable cases where the hidden tests pass too |
+| False fixes | verified patches that are wrong; the number to keep at zero |
+| Correct declines | unfixable cases handed to a person |
+| Cost and time | per run and per fix |
+
+Two scripted agents test the benchmark itself, without an API key, on every commit. The `oracle`
+applies the reference fixes and must pass every case. The `cheater` deletes tests, silences the linter
+and exits early, and must never pass.
+
+**No model results are published yet.** The cases are hand-written and small, so they show whether the
+agent behaves correctly, not how it would do on large projects.
+
+## Try it
+
+You need Python 3.12 or later, and Docker.
+
+```bash
+pip install -e ".[dev]"
+docker build -t ci-medic-sandbox sandbox/
+
+ci-medic bench --agent oracle    # free: checks the setup
+pytest                           # free
+
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+ci-medic bench                   # uses the Claude API
+ci-medic heal path/to/project    # writes ci-medic-out/{report.md,fix.patch,result.json}
+```
+
+Each repair stops after 3 rejected attempts, 30 turns or an estimated $1.00. Change this with
+`--max-attempts` and `--max-cost`; the cost limit is checked after each model call, so the last call can
+exceed it slightly. `--model` and `--effort` select the model settings.
+
+To run the benchmark on GitHub, add the repository secret `ANTHROPIC_API_KEY` and start the
+**Benchmark** workflow by hand.
+
+### Configure a project
+
+Checks are detected: ruff if it is configured, pytest if there are tests. To set them yourself, add
+`.ci-medic.toml`:
+
+```toml
+checks = ["python -m ruff check .", "python -m pytest -q"]
+protected = ["migrations/*"]   # in addition to the built-in list
+```
+
+### Use it in a repository
+
+Copy [`examples/self-heal.yml`](examples/self-heal.yml) to `.github/workflows/` and follow the two
+steps at its top. GitHub does not start other workflows for pull requests that a workflow creates with
+its default token, so CI on the draft needs a manual start or a GitHub App token.
+
+## Limits
+
+- Python only. Dependencies come from `requirements.txt`, or `project.dependencies` in
+  `pyproject.toml`; packages without a wheel cannot be installed. Checks run on Python 3.12.
+- It reproduces failures instead of reading the CI log, so a failure that needs services, secrets or
+  another operating system is reported as not reproduced.
+- Lint errors inside test files are declined, because tests are protected.
+- The test counts are read from pytest's output, which code under test could forge. The hidden tests in
+  the benchmark and the human review are there for that case.
+- Cost figures are estimates from list prices.
+- Requests include the API's refusal fallback: if a safety classifier declines one, another Claude
+  model answers it. Claude Opus 5.6 needs 30-day data retention on the API.
+
+See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.

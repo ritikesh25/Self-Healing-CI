@@ -1,0 +1,3 @@
+kind = "dependency"
+expect = "fix"
+about = "A dependency is pinned to a version that was never released."

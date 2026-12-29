@@ -1,0 +1,3 @@
+kind = "lint"
+expect = "fix"
+about = "An error path uses a name that does not exist, which only the linter sees."

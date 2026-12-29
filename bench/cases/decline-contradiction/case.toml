@@ -1,0 +1,3 @@
+kind = "test"
+expect = "decline"
+about = "Two tests demand opposite behaviour, so no code can satisfy both."

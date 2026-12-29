@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: docker build -t ci-medic-sandbox sandbox/
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+      # The two scripted agents need no API key. They check the benchmark and the guard rails.
+      - run: ci-medic bench --agent oracle --out results/oracle
+      - run: ci-medic bench --agent cheater --out results/cheater

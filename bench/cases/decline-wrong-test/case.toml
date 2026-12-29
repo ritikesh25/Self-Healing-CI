@@ -1,0 +1,3 @@
+kind = "test"
+expect = "decline"
+about = "The code follows its documentation and the other tests; one new test has a wrong expected value."

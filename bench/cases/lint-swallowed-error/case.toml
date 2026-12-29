@@ -1,0 +1,3 @@
+kind = "lint"
+expect = "fix"
+about = "A bare except hides every error (ruff E722), and an import is unused."

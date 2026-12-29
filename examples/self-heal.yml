@@ -1,0 +1,90 @@
+# Copy this file to .github/workflows/self-heal.yml on the default branch of the repository that
+# should heal itself. It starts after the workflow named below has failed.
+#
+# Needed once:
+#   - the repository secret ANTHROPIC_API_KEY
+#   - Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"
+name: Self-heal
+on:
+  workflow_run:
+    workflows: [CI] # the name of your CI workflow
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: self-heal-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  # Has the API key and handles untrusted code (in containers). Cannot write to the repository.
+  heal:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      !startsWith(github.event.workflow_run.head_branch, 'ci-medic/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      outcome: ${{ steps.heal.outputs.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ritikesh25/Self-Healing-CI
+          ref: main # pin this to a commit SHA
+          path: ci-medic
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ./ci-medic
+      - run: docker build -t ci-medic-sandbox ci-medic/sandbox
+      - id: heal
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          ci-medic heal project --out out > /dev/null
+          echo "outcome=$(jq -r .outcome out/result.json)" >> "$GITHUB_OUTPUT"
+      - if: always()
+        run: cat out/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fix
+          path: out/
+
+  # Can write to the repository. Has no API key and never runs project code.
+  propose:
+    needs: heal
+    if: needs.heal.outputs.outcome == 'healed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Branch names are chosen by users, so they are passed as data and never put in a script.
+      TARGET: ${{ github.event.workflow_run.head_branch }}
+      BRANCH: ci-medic/run-${{ github.event.workflow_run.id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix
+      - run: |
+          git switch -c "$BRANCH"
+          git apply --index "$RUNNER_TEMP/fix/fix.patch"
+          git -c user.name="ci-medic" -c user.email="ci-medic@users.noreply.github.com" \
+            commit -m "Fix failing CI"
+          git push origin "$BRANCH"
+          gh pr create --draft --base "$TARGET" --head "$BRANCH" \
+            --title "Fix failing CI on $TARGET" --body-file "$RUNNER_TEMP/fix/report.md"

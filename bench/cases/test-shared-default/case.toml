@@ -1,0 +1,3 @@
+kind = "test"
+expect = "fix"
+about = "A mutable default argument leaks state between calls."

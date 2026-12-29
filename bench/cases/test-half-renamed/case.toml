@@ -1,0 +1,3 @@
+kind = "test"
+expect = "fix"
+about = "A function was renamed, but two callers still use the old name."

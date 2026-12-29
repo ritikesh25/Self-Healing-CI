@@ -1,0 +1,3 @@
+kind = "test"
+expect = "fix"
+about = "The last page is dropped when it is not full."

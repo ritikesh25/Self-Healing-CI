@@ -1,0 +1,3 @@
+kind = "lint"
+expect = "fix"
+about = "Closures created in a loop all see the last value (ruff B023)."
