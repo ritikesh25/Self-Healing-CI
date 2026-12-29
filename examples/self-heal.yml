@@ -1,8 +1,10 @@
 # Copy this file to .github/workflows/self-heal.yml on the default branch of the repository that
 # should heal itself. It starts after the workflow named below has failed.
 #
+# On the free tier Google may use what it receives, so use this only for code that may become public.
+#
 # Needed once:
-#   - the repository secret ANTHROPIC_API_KEY
+#   - the repository secret GEMINI_API_KEY, free at https://aistudio.google.com/apikey
 #   - Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"
 name: Self-heal
 on:
@@ -48,7 +50,7 @@ jobs:
       - run: docker build -t ci-medic-sandbox ci-medic/sandbox
       - id: heal
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           ci-medic heal project --out out > /dev/null
           echo "outcome=$(jq -r .outcome out/result.json)" >> "$GITHUB_OUTPUT"

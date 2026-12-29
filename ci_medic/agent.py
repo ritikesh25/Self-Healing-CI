@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import policy
 from .config import Limits, ProjectConfig, load_config
-from .llm import Model, ModelError, ToolCall
+from .llm import INVALID_TURN, Model, ModelError, RateLimited, ToolCall
 from .logs import classify, render
 from .models import CheckRun, HealResult, Outcome
 from .sandbox import Sandbox, SandboxError
@@ -136,6 +136,7 @@ class Healer:
         except (ModelError, SandboxError) as exc:
             result.outcome = Outcome.ERROR
             result.summary = str(exc)
+            result.rate_limited = isinstance(exc, RateLimited)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
             result.seconds = round(time.monotonic() - start, 1)
@@ -186,7 +187,7 @@ class Healer:
             turn = self.model.step(SYSTEM, TOOLS, messages)
             result.usage.add(turn.usage)
 
-            if turn.stop_reason == "schema_enforcement_failed" and schema_failures < 2:
+            if turn.stop_reason == INVALID_TURN and schema_failures < 2:
                 schema_failures += 1  # the response is unusable; ask again
                 continue
             if turn.stop_reason not in ("tool_use", "end_turn"):

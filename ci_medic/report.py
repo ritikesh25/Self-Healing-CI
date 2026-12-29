@@ -53,7 +53,7 @@ def to_markdown(result: HealResult) -> str:
         parts += ["### Checks", _quote("\n".join(checks))]
     parts.append(
         f"_{result.attempts} attempt(s), {result.usage.calls} model calls, "
-        f"about ${result.usage.cost_usd:.3f}, {result.seconds:.0f} s. "
+        f"about ${result.usage.cost_usd:.3f} at list price, {result.seconds:.0f} s. "
         "The explanation was written by a model. Review the diff before merging._"
     )
     return "\n\n".join(parts) + "\n"

@@ -54,8 +54,8 @@ def test_the_project_is_a_throwaway_copy(tmp_path):
 def test_timeouts_stop_the_container(tmp_path):
     result, _ = _python(tmp_path, "while True: pass\n", timeout=4)
     assert result.timed_out and not result.ok
-    names = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True)
-    assert b"ci-medic-" not in names.stdout
+    running = subprocess.run(["docker", "ps", "--format", "{{.Command}}"], capture_output=True)
+    assert b"probe.py" not in running.stdout
 
 
 def test_requirement_sources(tmp_path):

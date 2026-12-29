@@ -1,15 +1,18 @@
 name: Benchmark
-# Calls the Claude API, so it only runs when someone starts it.
+# Uses up model quota, so it only runs when someone starts it.
 on:
   workflow_dispatch:
     inputs:
       model:
-        default: claude-opus-5-6
+        default: gemini-3.5-flash-lite
       effort:
         default: medium
       repeat:
         description: Runs per case
         default: "1"
+      cases:
+        description: Case names separated by spaces; empty for all
+        default: ""
 
 permissions:
   contents: read
@@ -29,11 +32,16 @@ jobs:
       - run: docker build -t ci-medic-sandbox sandbox/
       - name: Run the benchmark
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # only for claude-* models
           MODEL: ${{ inputs.model }}
           EFFORT: ${{ inputs.effort }}
           REPEAT: ${{ inputs.repeat }}
-        run: ci-medic bench --model "$MODEL" --effort "$EFFORT" --repeat "$REPEAT"
+          CASES: ${{ inputs.cases }}
+        run: |
+          read -ra cases <<< "$CASES"
+          ci-medic bench --model "$MODEL" --effort "$EFFORT" --repeat "$REPEAT" \
+            ${cases:+--only "${cases[@]}"}
       - if: always()
         run: cat results/results.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()

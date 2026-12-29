@@ -81,6 +81,7 @@ class HealResult:
     after: list[str] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
     seconds: float = 0.0
+    rate_limited: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)

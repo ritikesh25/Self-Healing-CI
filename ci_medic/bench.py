@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -93,8 +94,11 @@ def judge(expect: str, outcome: Outcome, hidden_ok: bool) -> str:
     return "missed" if outcome is Outcome.EXHAUSTED else "error"
 
 
-def run_case(case: Case, model: Model, sandbox: Sandbox, limits: Limits) -> Row:
+def run_case(case: Case, model: Model, sandbox: Sandbox, limits: Limits) -> Row | None:
+    """Return the scored run, or None if a rate limit cut it short."""
     result = Healer(model, sandbox, limits).heal(case.repo)
+    if result.rate_limited:
+        return None
     hidden_ok = (
         result.outcome is Outcome.HEALED
         and case.expect == "fix"
@@ -139,7 +143,7 @@ def to_markdown(rows: list[Row], label: str) -> str:
         f"- False fixes: {s['false_fixes']} of {s['runs']} runs",
         f"- Correct declines: {s['correct_declines']} of {s['should_decline']}",
         f"- Errors: {s['errors']}",
-        f"- Cost: ${s['cost_usd']:.3f} in total, {per_fix} per fix",
+        f"- Cost at list price: ${s['cost_usd']:.3f} in total, {per_fix} per fix",
         f"- Median time: {s['median_seconds']} s",
         "",
         "| Case | Type | Expected | Verdict | Attempts | Cost | Time |",
@@ -153,25 +157,41 @@ def to_markdown(rows: list[Row], label: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _previous(file: Path, label: str) -> list[Row]:
+    if not file.is_file():
+        return []
+    data = json.loads(file.read_text(encoding="utf-8"))
+    if data["label"] != label:
+        raise ValueError(f"{file} holds results for {data['label']}; use another --out")
+    return [Row(**r) for r in data["runs"] if r["verdict"] != "error"]
+
+
 def run(
     cases: list[Case],
-    make_model: Callable[[Case], Model],
+    agent_for: Callable[[Case], Model],
     sandbox: Sandbox,
     limits: Limits,
     label: str,
     out: Path,
     repeat: int = 1,
+    resume: bool = False,
     log: Callable[[str], None] = print,
-) -> list[Row]:
-    rows = []
+) -> tuple[list[Row], bool]:
+    """Run the cases. The second value is False if a rate limit ended the run early."""
+    rows = _previous(out / "results.json", label) if resume else []
+    done = Counter(r.case for r in rows)
     out.mkdir(parents=True, exist_ok=True)
-    for _ in range(repeat):
+    for round_number in range(1, repeat + 1):
         for case in cases:
-            row = run_case(case, make_model(case), sandbox, limits)
+            if done[case.name] >= round_number:
+                continue
+            row = run_case(case, agent_for(case), sandbox, limits)
+            if row is None:
+                return rows, False
             log(f"{row.verdict:16} {row.case:28} ${row.cost_usd:.3f}  {row.seconds:.0f} s")
             rows.append(row)
             # Written after every case, so an interrupted run keeps what it paid for.
             data = {"label": label, "summary": summarize(rows), "runs": [asdict(r) for r in rows]}
             (out / "results.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
             (out / "results.md").write_text(to_markdown(rows, label), encoding="utf-8")
-    return rows
+    return rows, True

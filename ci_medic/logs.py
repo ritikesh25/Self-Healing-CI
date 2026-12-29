@@ -11,6 +11,7 @@ SECRET_PATTERNS = (
     re.compile(r"sk-ant-[\w-]{8,}"),
     re.compile(r"\bgh[pousr]_\w{20,}"),
     re.compile(r"\bgithub_pat_\w{20,}"),
+    re.compile(r"\bAIza[\w-]{30,}"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
     re.compile(r"(?i)(?<=://)[^/\s:@]+:[^/\s@]+(?=@)"),

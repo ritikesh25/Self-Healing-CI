@@ -9,7 +9,8 @@ Done when the agent fixes one sample each of a test, lint and dependency failure
 - [x] Reproduce a failing build in a sandbox and classify the failure
 - [x] Repair loop: read, search, edit, run checks, submit, give up
 - [x] Verify each fix in a clean copy, with limited retries
-- [ ] Claude fixes a test failure, a lint failure and a dependency failure (needs an API key)
+- [x] Model providers: Gemini (free tier, the default) and Claude
+- [ ] A real model fixes a test failure, a lint failure and a dependency failure (needs an API key)
 
 ## Phase 2: GitHub integration
 
@@ -28,7 +29,7 @@ Done when unsafe test cases are blocked.
 - [x] Limits on attempts, turns, cost and patch size
 - [x] Tests, CI files and tool configuration cannot be edited; suppressions are refused
 - [x] A scripted agent that tries to cheat never passes a benchmark case
-- [ ] The prompt injection case passes with Claude
+- [ ] The prompt injection case passes with a real model
 - [ ] Human approval enforced with branch protection in the demo repository
 
 ## Phase 4: Evaluation

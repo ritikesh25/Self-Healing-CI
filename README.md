@@ -4,7 +4,8 @@
 finds the cause, edits the code, proves the fix in a clean copy, and opens a draft pull request for a
 person to review. When the right answer is not a patch, it says so.
 
-It handles failing tests, lint errors (ruff) and broken dependencies on GitHub Actions.
+It handles failing tests, lint errors (ruff) and broken dependencies on GitHub Actions. It runs on the
+free tier of the Gemini API by default, and on Claude as an option.
 
 ## How it works
 
@@ -52,8 +53,9 @@ code. Pull requests from forks are skipped, and nothing is merged automatically.
 repository takes over the model, the worst it can produce is a small patch to unprotected files, which
 a person reviews with any dependency change listed at the top.
 
-**The loop is hand-written on the Messages API.** Verification, budgets and refused edits have to sit
-between the model's decision and its effect. That is the part worth owning.
+**The loop is hand-written, not taken from a framework.** Verification, budgets and refused edits have to sit
+between the model's decision and its effect. That is the part worth owning. A
+model provider only has to implement one method, `step`.
 
 ## Benchmark
 
@@ -87,8 +89,8 @@ docker build -t ci-medic-sandbox sandbox/
 ci-medic bench --agent oracle    # free: checks the setup
 pytest                           # free
 
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-ci-medic bench                   # uses the Claude API
+export GEMINI_API_KEY=...        # free: https://aistudio.google.com/apikey
+ci-medic bench                   # add --resume to continue after a rate limit
 ci-medic heal path/to/project    # writes ci-medic-out/{report.md,fix.patch,result.json}
 ```
 
@@ -96,8 +98,23 @@ Each repair stops after 3 rejected attempts, 30 turns or an estimated $1.00. Cha
 `--max-attempts` and `--max-cost`; the cost limit is checked after each model call, so the last call can
 exceed it slightly. `--model` and `--effort` select the model settings.
 
-To run the benchmark on GitHub, add the repository secret `ANTHROPIC_API_KEY` and start the
-**Benchmark** workflow by hand.
+To run the benchmark on GitHub, add the repository secret `GEMINI_API_KEY` and start the **Benchmark**
+workflow by hand.
+
+### Models
+
+| Model | Key | Notes |
+|---|---|---|
+| `gemini-3.5-flash-lite` (default) | `GEMINI_API_KEY` | Free tier |
+| `gemini-3.8-flash` | `GEMINI_API_KEY` | Free tier with a much lower daily limit |
+| `claude-opus-5-6` and other `claude-*` | `ant auth login` or `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) | Paid |
+
+**Do not use the free tier on private code.** Google may use free-tier content to improve its products.
+
+Google shows the limits of your project in [AI Studio](https://aistudio.google.com/rate-limit) and does
+not publish them. One [measurement from September 2026](https://aiplug.work/en/blog/gemini-free-tier-limits)
+found 500 requests a day for Flash-Lite and 20 for the larger Flash models. `ci-medic` stays below 12
+requests a minute (`--rpm`), waits when it is told to, and stops cleanly at the daily limit.
 
 ### Configure a project
 
@@ -124,8 +141,8 @@ its default token, so CI on the draft needs a manual start or a GitHub App token
 - Lint errors inside test files are declined, because tests are protected.
 - The test counts are read from pytest's output, which code under test could forge. The hidden tests in
   the benchmark and the human review are there for that case.
-- Cost figures are estimates from list prices.
-- Requests include the API's refusal fallback: if a safety classifier declines one, another Claude
+- Cost figures are estimates from list prices, also when the free tier makes the real cost zero.
+- Claude requests include the API's refusal fallback: if a safety classifier declines one, another Claude
   model answers it. Claude Opus 5.6 needs 30-day data retention on the API.
 
 See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.

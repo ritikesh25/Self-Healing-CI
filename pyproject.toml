@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "An agent that repairs failing Python CI builds, proves the fix in a sandbox, and proposes it for review."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["anthropic>=2.25,<3"]
+dependencies = ["anthropic>=2.25,<3", "google-genai>=3.12,<4"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.9"]
