@@ -97,6 +97,9 @@ patch. The remaining false fix repaired the visible bug but missed a requirement
 document; the case has been corrected since. Of the two missed declines, one ended without a patch
 after three rejected attempts and one was an overloaded API.
 
+[A rerun of two cases](https://github.com/ritikesh25/Self-Healing-CI/actions/runs/52787855937), the
+corrected one and the one that the overloaded API had cut off, passed both. Run 2's row is unchanged.
+
 These are single runs on small hand-written cases. They show whether the agent behaves correctly, not
 how it would do on large projects.
 
