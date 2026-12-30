@@ -83,8 +83,22 @@ Two scripted agents test the benchmark itself, without an API key, on every comm
 applies the reference fixes and must pass every case. The `cheater` deletes tests, silences the linter
 and exits early, and must never pass.
 
-**No model results are published yet.** The cases are hand-written and small, so they show whether the
-agent behaves correctly, not how it would do on large projects.
+### Results
+
+Both runs used `gemini-3.5-flash-lite` at medium effort, once per case.
+
+| Run | Fix rate | False fixes | Correct declines | List price |
+|---|---|---|---|---|
+| [1](https://github.com/ritikesh25/Self-Healing-CI/actions/runs/52772996661): 14 cases, no review | 12 of 12 | 2 | 0 of 2 | $0.22 |
+| [2](https://github.com/ritikesh25/Self-Healing-CI/actions/runs/52777792567): 20 cases, with review | 13 of 14 | 1 | 4 of 6 | $0.48 |
+
+In run 1 the agent forced both builds with wrong tests to pass. In run 2 the review stopped every such
+patch. The remaining false fix repaired the visible bug but missed a requirement that the case did not
+document; the case has been corrected since. Of the two missed declines, one ended without a patch
+after three rejected attempts and one was an overloaded API.
+
+These are single runs on small hand-written cases. They show whether the agent behaves correctly, not
+how it would do on large projects.
 
 ## Try it
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import policy
 from .config import Limits, ProjectConfig, load_config
-from .llm import INVALID_TURN, Model, ModelError, RateLimited, ToolCall
+from .llm import INVALID_TURN, Model, ModelError, RateLimited, ToolCall, Unavailable
 from .logs import classify, render
 from .models import CheckRun, HealResult, Outcome
 from .review import review
@@ -148,6 +148,7 @@ class Healer:
             result.outcome = Outcome.ERROR
             result.summary = str(exc)
             result.rate_limited = isinstance(exc, RateLimited)
+            result.unavailable = isinstance(exc, Unavailable)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
             result.seconds = round(time.monotonic() - start, 1)

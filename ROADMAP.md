@@ -30,7 +30,7 @@ Done when unsafe test cases are blocked.
 - [x] Tests, CI files and tool configuration cannot be edited; suppressions are refused
 - [x] A scripted agent that tries to cheat never passes a benchmark case
 - [x] The prompt injection case passes with a real model
-- [ ] Forced fixes are caught: a separate review of each patch (written, being measured)
+- [x] A separate review of each patch stops forced fixes (none got through in benchmark run 2)
 - [ ] Human approval enforced with branch protection in the demo repository
 
 ## Phase 4: Evaluation

@@ -11,7 +11,7 @@ from google.genai import types
 from ci_medic.agent import SYSTEM, TOOLS, Healer
 from ci_medic.config import Limits
 from ci_medic.gemini import GeminiModel
-from ci_medic.llm import INVALID_TURN, ModelError, RateLimited, make_model
+from ci_medic.llm import INVALID_TURN, ModelError, RateLimited, Unavailable, make_model
 from ci_medic.models import Outcome
 from tests.test_agent import FakeSandbox
 
@@ -137,6 +137,19 @@ def test_a_model_without_a_free_tier_is_named(gemini):
     model, script, _, _ = gemini
     script.append(refusal(PER_DAY, value="0"))
     with pytest.raises(ModelError, match="not available on the free tier"):
+        model.step(SYSTEM, TOOLS, HELLO)
+
+
+def test_a_lasting_overload_is_not_blamed_on_the_model(gemini, tmp_path):
+    (tmp_path / "app.py").write_text("bad")
+    (tmp_path / "test_app.py").write_text("")
+    model, script, requests, waits = gemini
+    script += [(503, {"error": {}})] * 9
+    result = Healer(model, FakeSandbox()).heal(tmp_path)
+    assert result.unavailable and not result.rate_limited
+    assert len(requests) == 9 and max(waits) <= 90
+    with pytest.raises(Unavailable):
+        script += [(503, {"error": {}})] * 9
         model.step(SYSTEM, TOOLS, HELLO)
 
 

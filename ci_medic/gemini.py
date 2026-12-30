@@ -14,14 +14,14 @@ from typing import Any
 from google import genai
 from google.genai import errors, types
 
-from .llm import INVALID_TURN, ModelError, RateLimited, ToolCall, Turn, cost
+from .llm import INVALID_TURN, ModelError, RateLimited, ToolCall, Turn, Unavailable, cost
 from .models import Usage
 
 # Gemini has no level above high.
 THINKING = {"low": "LOW", "medium": "MEDIUM", "high": "HIGH", "xhigh": "HIGH", "max": "HIGH"}
 RETRY_CODES = {408, 429, 500, 502, 503, 504}
 BAD_OUTPUT = {"MALFORMED_FUNCTION_CALL", "UNEXPECTED_TOOL_CALL", "MALFORMED_RESPONSE"}
-MAX_TRIES = 6
+MAX_TRIES = 9  # about 8 minutes of waiting in total
 MAX_WAIT = 90.0
 
 
@@ -92,14 +92,14 @@ class GeminiModel:
                 if exc.code not in RETRY_CODES:
                     raise ModelError(f"Gemini API error {exc.code}: {exc.message}") from exc
                 if attempt == MAX_TRIES:
-                    kind = RateLimited if exc.code == 429 else ModelError
+                    kind = RateLimited if exc.code == 429 else Unavailable
                     raise kind(f"Gemini API error {exc.code} after {attempt} tries") from exc
             except Exception as exc:
                 # The SDK lets errors from its HTTP library through, and which one it is varies.
                 if not type(exc).__module__.startswith(("httpx", "httpcore", "requests")):
                     raise
                 if attempt == MAX_TRIES:
-                    raise ModelError("could not reach the Gemini API") from exc
+                    raise Unavailable("could not reach the Gemini API") from exc
             self._sleep(wait)
         raise AssertionError("unreachable")
 

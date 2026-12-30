@@ -83,6 +83,7 @@ class HealResult:
     usage: Usage = field(default_factory=Usage)
     seconds: float = 0.0
     rate_limited: bool = False
+    unavailable: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)

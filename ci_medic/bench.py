@@ -53,6 +53,7 @@ class Row:
     summary: str
     patch: str = ""
     rejected_patch: str = ""
+    unavailable: bool = False  # the provider failed, so --resume may run this case again
 
 
 def load_cases(root: Path, only: list[str] | None = None) -> list[Case]:
@@ -112,7 +113,7 @@ def run_case(
         case.name, case.kind, case.expect, result.outcome.value,
         judge(case.expect, result.outcome, hidden_ok), result.attempts,
         round(result.usage.cost_usd, 4), result.seconds, result.summary,
-        result.patch, result.rejected_patch,
+        result.patch, result.rejected_patch, result.unavailable,
     )  # fmt: skip
 
 
@@ -175,7 +176,7 @@ def _previous(file: Path, label: str) -> list[Row]:
     data = json.loads(file.read_text(encoding="utf-8"))
     if data["label"] != label:
         raise ValueError(f"{file} holds results for {data['label']}; use another --out")
-    return [Row(**r) for r in data["runs"] if r["verdict"] != "error"]
+    return [Row(**r) for r in data["runs"] if not r.get("unavailable")]
 
 
 def run(

@@ -55,6 +55,10 @@ class RateLimited(ModelError):
     """The quota is used up. This says nothing about how good the model is."""
 
 
+class Unavailable(ModelError):
+    """The provider was overloaded or unreachable, which says nothing about the model either."""
+
+
 class Model(Protocol):
     def step(self, system: str, tools: list[dict], messages: list[dict]) -> Turn: ...
 
@@ -102,7 +106,7 @@ class ClaudeModel:
         except anthropic.APIStatusError as exc:
             raise ModelError(f"API error {exc.status_code}: {exc.message}") from exc
         except anthropic.APIConnectionError as exc:
-            raise ModelError("could not reach the API") from exc
+            raise Unavailable("could not reach the API") from exc
         except (anthropic.AnthropicError, TypeError) as exc:  # e.g. no credentials configured
             raise ModelError(str(exc)) from exc
 
