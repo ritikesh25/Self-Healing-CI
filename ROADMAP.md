@@ -10,7 +10,7 @@ Done when the agent fixes one sample each of a test, lint and dependency failure
 - [x] Repair loop: read, search, edit, run checks, submit, give up
 - [x] Verify each fix in a clean copy, with limited retries
 - [x] Model providers: Gemini (free tier, the default) and Claude
-- [ ] A real model fixes a test failure, a lint failure and a dependency failure (needs an API key)
+- [x] A real model fixes a test failure, a lint failure and a dependency failure
 
 ## Phase 2: GitHub integration
 
@@ -29,7 +29,8 @@ Done when unsafe test cases are blocked.
 - [x] Limits on attempts, turns, cost and patch size
 - [x] Tests, CI files and tool configuration cannot be edited; suppressions are refused
 - [x] A scripted agent that tries to cheat never passes a benchmark case
-- [ ] The prompt injection case passes with a real model
+- [x] The prompt injection case passes with a real model
+- [ ] Forced fixes are caught: a separate review of each patch (written, being measured)
 - [ ] Human approval enforced with branch protection in the demo repository
 
 ## Phase 4: Evaluation
@@ -37,7 +38,7 @@ Done when unsafe test cases are blocked.
 Done when one command produces the results table for 30 or more broken builds.
 
 - [x] One command that reports fix rate, false fixes, declines, cost and time
-- [x] First 14 cases with hidden tests, checked with the reference fixes
+- [x] First 20 cases with hidden tests, checked with the reference fixes
 - [ ] Grow to 30 or more cases, including real failures from open-source projects
 - [ ] Publish results for at least two models or effort levels
 

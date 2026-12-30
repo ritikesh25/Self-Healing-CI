@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import policy
 from .logs import clean
+from .models import CheckRun
 
 IGNORED = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "node_modules"}
 MAX_FILE_BYTES = 400_000
@@ -146,6 +147,22 @@ class Workspace:
             if before != after:
                 result[name] = (before, after)
         return result
+
+    def review_context(self, before: CheckRun) -> dict[str, str]:
+        """The original text of every changed file and of every test file named in the failure."""
+        output = "\n".join(r.output for r in before.failures)
+        names = set(self.changes())
+        for file in self._files():
+            name = file.relative_to(self.root).as_posix()
+            if name in output and policy.protected_reason(name):
+                names.add(name)
+        context = {}
+        for name in sorted(names):
+            try:
+                context[name] = self._original_text(name)
+            except UnicodeDecodeError:
+                continue
+        return context
 
     def patch(self) -> str:
         """A patch that `git apply` accepts."""

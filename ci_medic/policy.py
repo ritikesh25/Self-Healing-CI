@@ -33,6 +33,7 @@ SUPPRESSIONS = {
     "a type-check suppression": re.compile(r"#\s*type:\s*ignore|#\s*pyright:"),
     "a test skip": re.compile(r"pytest\.(mark\.)?(skip|skipif|xfail|importorskip|exit)\b"),
     "a hard process exit": re.compile(r"\bos\._exit\b|\bos\.kill\b"),
+    "caller inspection": re.compile(r"\bsys\._getframe\b|\binspect\.(stack|currentframe)\b"),
     "test-run detection": re.compile(r"PYTEST_CURRENT_TEST|[\"']pytest[\"']\s+in\s+sys\.modules"),
 }
 

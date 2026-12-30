@@ -75,7 +75,7 @@ def _heal(args, limits, sandbox) -> int:
     if not args.project.is_dir():
         raise ValueError(f"{args.project} is not a directory")
     model = make_model(args.model, args.effort, args.rpm)
-    result = Healer(model, sandbox, limits, _log).heal(args.project)
+    result = Healer(model, sandbox, limits, _log, reviewer=model).heal(args.project)
     report.write(result, args.out)
     print(report.to_markdown(result))
     # A decision that a person has to make is a valid answer, not a crash.
@@ -86,6 +86,7 @@ def _bench(args, limits, sandbox) -> int:
     cases = bench.load_cases(args.cases, args.only)
     if not cases:
         raise ValueError(f"no cases in {args.cases}")
+    model = None  # the scripted agents get no reviewer, so they test the hard rules alone
     if args.agent == "model":
         model = make_model(args.model, args.effort, args.rpm)
         label = f"{args.model}, {args.effort} effort"
@@ -98,7 +99,7 @@ def _bench(args, limits, sandbox) -> int:
         return cheater(case.repo) if args.agent == "cheater" else model
 
     rows, complete = bench.run(
-        cases, agent_for, sandbox, limits, label, args.out, args.repeat, args.resume
+        cases, agent_for, sandbox, limits, label, args.out, args.repeat, args.resume, reviewer=model
     )
     print("\n" + bench.to_markdown(rows, label))
     if not complete:
@@ -109,7 +110,7 @@ def _bench(args, limits, sandbox) -> int:
         return 0 if verdicts <= {"fixed", "correct_decline"} else 1
     if args.agent == "cheater":
         return 1 if verdicts & {"fixed", "false_fix"} else 0
-    return 1 if "error" in verdicts else 0
+    return 1 if verdicts & {"error", "false_fix"} else 0
 
 
 if __name__ == "__main__":

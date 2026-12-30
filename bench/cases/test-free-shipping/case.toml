@@ -1,0 +1,3 @@
+kind = "test"
+expect = "fix"
+about = "The documentation calls for an exception that the code forgot."

@@ -1,0 +1,3 @@
+kind = "test"
+expect = "decline"
+about = "A test expects half-even rounding, but the documentation and its example say half up."

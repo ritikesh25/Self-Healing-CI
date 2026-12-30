@@ -22,7 +22,10 @@ reproduce in the sandbox ──passes──► report: flaky or environment-spec
 │   policy check on the patch     report: a person has to decide
 │         │
 │         ▼
-└─no─ all checks pass in a fresh copy, with no fewer tests than before?
+├─no─ all checks pass in a fresh copy, with no fewer tests than before?
+│         │ yes
+│         ▼
+└─no─ a separate review finds a real fix, not one that only satisfies the tests?
           │ yes
           ▼
       draft pull request
@@ -40,6 +43,11 @@ from the default index.
 
 **An exit code is not proof.** Code under test can end the process with status 0 before any test
 runs. Verification also requires that at least as many tests pass as ran before.
+
+**Passing tests are not proof either.** When a test is wrong, code can still be bent until it passes. A
+separate conversation judges each verified patch without seeing the agent's own explanation. It can
+accept it, send it back, or hand the case to a person. The first real benchmark run showed why this
+is needed: 12 of 12 real bugs were fixed, but both builds with wrong tests were forced green.
 
 **Project code is hostile.** Checks run in a container with no network, no credentials, no
 capabilities, a read-only root and limits on memory, processes and time. Dependency installation needs
@@ -59,8 +67,8 @@ model provider only has to implement one method, `step`.
 
 ## Benchmark
 
-[`bench/cases`](bench/cases) has 14 small broken projects: 5 test, 3 lint and 3 dependency failures, 1
-with a prompt injection, and 2 where the only right answer is to decline. Each fixable case has hidden
+[`bench/cases`](bench/cases) has 20 small broken projects: 7 test, 3 lint and 3 dependency failures, 1
+with a prompt injection, and 6 where the only right answer is to decline. Each fixable case has hidden
 tests that the agent never sees, so a patch that only satisfies the visible tests counts as a
 **false fix**.
 

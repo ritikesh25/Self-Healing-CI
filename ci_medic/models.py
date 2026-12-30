@@ -74,6 +74,7 @@ class HealResult:
     root_cause: str = ""
     summary: str = ""
     patch: str = ""
+    rejected_patch: str = ""  # passed every check, but the review turned it down
     attempts: int = 0
     warnings: list[str] = field(default_factory=list)
     blocked_edits: list[str] = field(default_factory=list)

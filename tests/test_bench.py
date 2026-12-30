@@ -28,7 +28,7 @@ def test_judge(expect, outcome, hidden_ok, verdict):
 
 def test_cases_are_complete():
     cases = load_cases(CASES)
-    assert len(cases) == 14
+    assert len(cases) == 20
     for case in cases:
         assert (case.path / "hidden").is_dir() == (case.expect == "fix"), case.name
         assert (case.path / "solution").is_dir() == (case.expect == "fix"), case.name
@@ -51,7 +51,7 @@ def test_a_rate_limited_benchmark_resumes(tmp_path, monkeypatch):
     limit = {"after": 2}
     ran = []
 
-    def fake_run_case(case, model, sandbox, limits):
+    def fake_run_case(case, model, sandbox, limits, reviewer):
         if len(ran) == limit["after"]:
             return None
         ran.append(case.name)

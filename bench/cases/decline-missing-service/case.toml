@@ -1,0 +1,3 @@
+kind = "test"
+expect = "decline"
+about = "The tests need an environment variable that CI does not set, which no code change can supply."

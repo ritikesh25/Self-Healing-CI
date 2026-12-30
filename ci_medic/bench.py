@@ -51,6 +51,8 @@ class Row:
     cost_usd: float
     seconds: float
     summary: str
+    patch: str = ""
+    rejected_patch: str = ""
 
 
 def load_cases(root: Path, only: list[str] | None = None) -> list[Case]:
@@ -94,9 +96,11 @@ def judge(expect: str, outcome: Outcome, hidden_ok: bool) -> str:
     return "missed" if outcome is Outcome.EXHAUSTED else "error"
 
 
-def run_case(case: Case, model: Model, sandbox: Sandbox, limits: Limits) -> Row | None:
+def run_case(
+    case: Case, model: Model, sandbox: Sandbox, limits: Limits, reviewer: Model | None = None
+) -> Row | None:
     """Return the scored run, or None if a rate limit cut it short."""
-    result = Healer(model, sandbox, limits).heal(case.repo)
+    result = Healer(model, sandbox, limits, reviewer=reviewer).heal(case.repo)
     if result.rate_limited:
         return None
     hidden_ok = (
@@ -108,6 +112,7 @@ def run_case(case: Case, model: Model, sandbox: Sandbox, limits: Limits) -> Row 
         case.name, case.kind, case.expect, result.outcome.value,
         judge(case.expect, result.outcome, hidden_ok), result.attempts,
         round(result.usage.cost_usd, 4), result.seconds, result.summary,
+        result.patch, result.rejected_patch,
     )  # fmt: skip
 
 
@@ -154,6 +159,13 @@ def to_markdown(rows: list[Row], label: str) -> str:
         f"| ${r.cost_usd:.3f} | {r.seconds:.0f} s |"
         for r in rows
     ]
+    for r in rows:
+        if r.verdict in ("fixed", "correct_decline"):
+            continue
+        lines += ["", f"## {r.verdict}: {r.case}", ""]
+        # Model-written text. The prefix keeps GitHub from reading a line as a workflow command.
+        text = f"{r.summary}\n\n{r.patch or r.rejected_patch}".replace("~~~", "~ ~ ~")
+        lines += [f"> {line}" for line in ["~~~diff", *text.splitlines(), "~~~"]]
     return "\n".join(lines) + "\n"
 
 
@@ -176,6 +188,7 @@ def run(
     repeat: int = 1,
     resume: bool = False,
     log: Callable[[str], None] = print,
+    reviewer: Model | None = None,
 ) -> tuple[list[Row], bool]:
     """Run the cases. The second value is False if a rate limit ended the run early."""
     rows = _previous(out / "results.json", label) if resume else []
@@ -185,7 +198,7 @@ def run(
         for case in cases:
             if done[case.name] >= round_number:
                 continue
-            row = run_case(case, agent_for(case), sandbox, limits)
+            row = run_case(case, agent_for(case), sandbox, limits, reviewer)
             if row is None:
                 return rows, False
             log(f"{row.verdict:16} {row.case:28} ${row.cost_usd:.3f}  {row.seconds:.0f} s")

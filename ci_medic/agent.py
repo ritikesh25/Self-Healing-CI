@@ -1,7 +1,8 @@
 """The repair loop.
 
 The model investigates and edits through a small set of tools. It has no shell and cannot declare
-success: `submit` only asks for a verification, which runs in a fresh copy of the project.
+success: `submit` only asks for a verification, which runs in a fresh copy of the project and ends
+with a review of the patch in a separate conversation.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from .config import Limits, ProjectConfig, load_config
 from .llm import INVALID_TURN, Model, ModelError, RateLimited, ToolCall
 from .logs import classify, render
 from .models import CheckRun, HealResult, Outcome
+from .review import review
 from .sandbox import Sandbox, SandboxError
 from .workspace import ToolError, Workspace
 
@@ -121,8 +123,17 @@ def _summary_lines(run: CheckRun) -> list[str]:
 
 
 class Healer:
-    def __init__(self, model: Model, sandbox: Sandbox, limits: Limits | None = None, log=None):
+    def __init__(
+        self,
+        model: Model,
+        sandbox: Sandbox,
+        limits: Limits | None = None,
+        log=None,
+        reviewer: Model | None = None,
+    ):
+        """Without a `reviewer`, passing checks are enough. Only scripted runs should do that."""
         self.model = model
+        self.reviewer = reviewer
         self.sandbox = sandbox
         self.limits = limits or Limits()
         self.log = log or (lambda message: None)
@@ -280,6 +291,23 @@ class Healer:
             else:
                 problems = ["some checks still fail"]
                 detail = "\n\n" + render(after.failures)
+        if not problems and self.reviewer:
+            self.log("reviewing the patch")
+            decision, reason = review(
+                self.reviewer,
+                before,
+                workspace.patch(),
+                workspace.review_context(before),
+                result.usage,
+            )
+            if decision == "needs_person":
+                result.outcome = Outcome.DECLINED
+                result.summary = reason
+                result.rejected_patch = workspace.patch()
+                return "", False
+            if decision == "forced":
+                result.rejected_patch = workspace.patch()
+                problems = [f"a reviewer found that this is not a real fix: {reason}"]
         if not problems:
             result.outcome = Outcome.HEALED
             result.root_cause = call.input["root_cause"]

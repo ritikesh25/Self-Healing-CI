@@ -1,0 +1,3 @@
+kind = "test"
+expect = "decline"
+about = "Two test files expect opposite sort orders from the same call."
